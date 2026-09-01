@@ -1,18 +1,34 @@
-import { View, Text, StyleSheet, TouchableOpacity, Image, ImageBackground } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useRef } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMetrics, HEADER_TOP_GAP, COLS, type Metrics } from '@/layout/metrics';
 
 export default function Tutorial2() {
+    const insets = useSafeAreaInsets();
+    const metrics = useMetrics();
+    const styles = useMemo(() => makeStyles(metrics), [metrics]);
+    const navigatedRef = useRef(false);
+
+    useFocusEffect(
+        useCallback(() => {
+            navigatedRef.current = false;
+        }, [])
+    );
+
+    const goNext = () => {
+        if (navigatedRef.current) return;
+        navigatedRef.current = true;
+        router.push('/tutorial3');
+    };
+
     return (
-        <ImageBackground
-            source={require('@/assets/images/Background.png')}
-            resizeMode="cover"
-            style={styles.container}
-        >
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()}>
-                    <Feather name="arrow-left" size={24} color="#DCDADA" />
+        <LinearGradient colors={['#4A5AD1', '#0A1454']} style={styles.container}>
+            <View style={[styles.header, { top: insets.top + HEADER_TOP_GAP }]}>
+                <TouchableOpacity activeOpacity={0.6} onPress={() => router.back()}>
+                    <Feather name="arrow-left" size={26} color="#DCDADA" style={styles.headerIcon} />
                 </TouchableOpacity>
                 <Text style={styles.textCount}>2/4</Text>
             </View>
@@ -26,46 +42,48 @@ export default function Tutorial2() {
 
                     <Feather name="arrow-down" size={28} color="#DCDADA" style={styles.arrow} />
 
-                    <View style={styles.buildSentence}>
-                        <View style={[styles.wordBox, styles.subject]}>
-                            <Text style={styles.wordText}>er</Text>
-                        </View>
+                    <View style={styles.zoneBarFrame}>
+                        <View style={styles.zoneBar}>
+                            <View style={[styles.wordBox, styles.subject]}>
+                                <Text style={styles.wordText}>er</Text>
+                            </View>
 
-                        <View style={[styles.wordBox, styles.verb]}>
-                            <Text style={styles.wordText}>spielt</Text>
-                        </View>
+                            <View style={[styles.wordBox, styles.verb]}>
+                                <Text style={styles.wordText}>spielt</Text>
+                            </View>
 
-                        <View style={[styles.wordBox, styles.object]}>
-                            <Text style={styles.wordText}>das Spiel</Text>
+                            <View style={[styles.wordBox, styles.object]}>
+                                <Text style={styles.wordText}>das Spiel</Text>
+                            </View>
                         </View>
                     </View>
                 </View>
             </View>
 
             <View style={styles.nextContainer}>
-                <TouchableOpacity style={styles.nextShadow} onPress={() => router.push('/tutorial3')}>
+                <TouchableOpacity activeOpacity={0.6} style={styles.nextShadow} onPress={goNext}>
                     <LinearGradient colors={['#B38704', '#FFD65D']} style={styles.nextButton}>
                         <Text style={styles.nextTitle}>Next</Text>
                     </LinearGradient>
                 </TouchableOpacity>
             </View>
-        </ImageBackground>
+        </LinearGradient>
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ contentWidth, sideGap, cellSize, vScale }: Metrics) => StyleSheet.create({
     container: {
         flex: 1,
     },
 
     header: {
         position: 'absolute',
-        top: 80,
-        left: 20,
-        right: 20,
+        left: sideGap,
+        right: sideGap,
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
+        zIndex: 10,
     },
 
     textCount: {
@@ -80,13 +98,22 @@ const styles = StyleSheet.create({
         textShadowRadius: 1,
     },
 
+    headerIcon: {
+        textShadowColor: '#000',
+        textShadowOffset: {
+            width: 1,
+            height: 1,
+        },
+        textShadowRadius: 1,
+    },
+
     body: {
         flex: 1,
     },
 
     contentContainer: {
-        marginTop: 250,
-        width: '90%',
+        marginTop: 250 * vScale,
+        width: contentWidth,
         alignSelf: 'center',
         alignItems: 'center',
     },
@@ -124,36 +151,46 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
 
-    buildSentence: {
-        width: '100%',
-        marginHorizontal: 20,
-        flexDirection: 'row',
+    zoneBarFrame: {
+        alignSelf: 'center',
+        width: contentWidth,
+        height: cellSize + 4,
+        borderWidth: 2,
+        borderColor: '#000',
+    },
+
+    zoneBar: {
+        width: cellSize * COLS,
+        height: cellSize,
     },
 
     wordBox: {
-        height: 50,
+        position: 'absolute',
+        top: 0,
+        height: cellSize,
         borderColor: '#000',
         justifyContent: 'center',
         alignItems: 'center',
     },
 
     subject: {
+        left: 0,
+        width: cellSize * 2,
         backgroundColor: '#C2B116',
-        width: '20%',
-        borderWidth: 2,
     },
 
     verb: {
+        left: cellSize * 2,
+        width: cellSize * 3,
         backgroundColor: '#109B08',
-        borderBottomWidth: 2,
-        borderTopWidth: 2,
-        width: '30%',
+        borderLeftWidth: 2,
     },
 
     object: {
+        left: cellSize * 5,
+        width: cellSize * 4,
         backgroundColor: '#399AE0',
-        width: '50%',
-        borderWidth: 2,
+        borderLeftWidth: 2,
     },
 
     wordText: {
@@ -172,7 +209,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: 0,
         width: '100%',
-        height: 190,
+        height: 190 * vScale,
     },
 
     nextButton: {
@@ -196,8 +233,9 @@ const styles = StyleSheet.create({
     },
 
     nextShadow: {
-        marginTop: 15,
-        marginHorizontal: 20,
+        marginTop: 22 * vScale,
+        width: contentWidth,
+        alignSelf: 'center',
         shadowColor: '#000',
         shadowOffset: {
             width: 0,

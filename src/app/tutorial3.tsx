@@ -1,71 +1,98 @@
-import { View, Text, StyleSheet, TouchableOpacity, Image, ImageBackground } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, type GestureResponderEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { Feather } from '@expo/vector-icons';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAudioPlayer } from 'expo-audio';
+import { useSettings } from '@/settings/useSettings';
+import { useMetrics, HEADER_TOP_GAP, type Metrics } from '@/layout/metrics';
 
 const VERBS = ['spielen', 'spiele', 'spielst', 'spielt'];
 
 export default function Tutorial3() {
+    const insets = useSafeAreaInsets();
+    const metrics = useMetrics();
+    const styles = useMemo(() => makeStyles(metrics), [metrics]);
+    const settings = useSettings();
+    const tapPlayer = useAudioPlayer(require('@/assets/sounds/tap-sound.mp3'));
     const [verbIndex, setVerbIndex] = useState(0);
+    const navigatedRef = useRef(false);
 
-    const handleVerbTap = () => {
-        setVerbIndex((prev) => (prev + 1) % VERBS.length);
+    useFocusEffect(
+        useCallback(() => {
+            navigatedRef.current = false;
+        }, [])
+    );
+
+    const handleVerbTap = (e: GestureResponderEvent) => {
+        const isRightSide = e.nativeEvent.pageX > metrics.width / 2;
+        const direction = isRightSide ? 1 : -1;
+        setVerbIndex((prev) => (prev + direction + VERBS.length) % VERBS.length);
+        if (settings.soundsEnabled) {
+            tapPlayer.seekTo(0).then(() => tapPlayer.play());
+        }
+    };
+
+    const goNext = () => {
+        if (navigatedRef.current) return;
+        navigatedRef.current = true;
+        router.push('/tutorial4');
     };
 
     return (
-        <ImageBackground
-            source={require('@/assets/images/Background.png')}
-            resizeMode="cover"
-            style={styles.container}
-        >
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()}>
-                    <Feather name="arrow-left" size={24} color="#DCDADA" />
+        <LinearGradient colors={['#4A5AD1', '#0A1454']} style={styles.container}>
+            <View style={[styles.header, { top: insets.top + HEADER_TOP_GAP }]}>
+                <TouchableOpacity activeOpacity={0.6} onPress={() => router.back()}>
+                    <Feather name="arrow-left" size={26} color="#DCDADA" style={styles.headerIcon} />
                 </TouchableOpacity>
                 <Text style={styles.textCount}>3/4</Text>
             </View>
 
-            <View style={styles.body}>
+            <TouchableOpacity style={styles.body} activeOpacity={1} onPress={handleVerbTap}>
                 <View style={styles.contentContainer}>
                     <View style={styles.explanation}>
-                        <Text style={styles.text}>Tap to change the word</Text>
+                        <Text style={styles.text}>Tap right side to change word, left to go back</Text>
                     </View>
 
                     <View style={styles.buildSentence}>
-                        
-                        <TouchableOpacity onPress={handleVerbTap} style={[styles.wordBox, styles.verb]}>
+
+                        <View style={[styles.wordBox, styles.verb]}>
                             <Text style={styles.wordText}>{VERBS[verbIndex]}</Text>
-                        </TouchableOpacity>
+                        </View>
 
                     </View>
                 </View>
-            </View>
+
+                <View style={styles.dividerArea}>
+                    <View style={styles.zoneDivider} />
+                </View>
+            </TouchableOpacity>
 
             <View style={styles.nextContainer}>
-                <TouchableOpacity style={styles.nextShadow} onPress={() => router.push('/tutorial4')}>
+                <TouchableOpacity activeOpacity={0.6} style={styles.nextShadow} onPress={goNext}>
                     <LinearGradient colors={['#B38704', '#FFD65D']} style={styles.nextButton}>
                         <Text style={styles.nextTitle}>Next</Text>
                     </LinearGradient>
                 </TouchableOpacity>
             </View>
-        </ImageBackground>
+        </LinearGradient>
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ contentWidth, sideGap, cellSize, vScale }: Metrics) => StyleSheet.create({
     container: {
         flex: 1,
     },
 
     header: {
         position: 'absolute',
-        top: 80,
-        left: 20,
-        right: 20,
+        left: sideGap,
+        right: sideGap,
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
+        zIndex: 10,
     },
 
     textCount: {
@@ -80,13 +107,22 @@ const styles = StyleSheet.create({
         textShadowRadius: 1,
     },
 
+    headerIcon: {
+        textShadowColor: '#000',
+        textShadowOffset: {
+            width: 1,
+            height: 1,
+        },
+        textShadowRadius: 1,
+    },
+
     body: {
         flex: 1,
     },
 
     contentContainer: {
-        marginTop: 250,
-        width: '90%',
+        marginTop: 250 * vScale,
+        width: contentWidth,
         alignSelf: 'center',
         alignItems: 'center',
     },
@@ -114,29 +150,32 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
     },
 
+    // Линия делит экран на зоны касания. Снизу она не доходит до кнопки
+    // ровно настолько же, насколько сверху отступает от зелёного блока.
+    dividerArea: {
+        flex: 1,
+        paddingTop: 20,
+        paddingBottom: 188 * vScale,
+        alignItems: 'center',
+    },
+
+    zoneDivider: {
+        width: 2,
+        flex: 1,
+        backgroundColor: '#DCDADA',
+    },
+
     wordBox: {
-        height: 50,
+        height: cellSize,
         borderColor: '#000',
         justifyContent: 'center',
         alignItems: 'center',
     },
 
-    subject: {
-        backgroundColor: '#C2B116',
-        width: '20%',
-        borderWidth: 2,
-    },
-
     verb: {
         backgroundColor: '#109B08',
         borderWidth: 2,
-        width: '30%',
-    },
-
-    object: {
-        backgroundColor: '#399AE0',
-        width: '50%',
-        borderWidth: 2,
+        width: cellSize * 3,
     },
 
     wordText: {
@@ -155,7 +194,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: 0,
         width: '100%',
-        height: 190,
+        height: 190 * vScale,
     },
 
     nextButton: {
@@ -179,8 +218,9 @@ const styles = StyleSheet.create({
     },
 
     nextShadow: {
-        marginTop: 15,
-        marginHorizontal: 20,
+        marginTop: 22 * vScale,
+        width: contentWidth,
+        alignSelf: 'center',
         shadowColor: '#000',
         shadowOffset: {
             width: 0,

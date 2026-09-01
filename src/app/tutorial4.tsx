@@ -1,27 +1,45 @@
-import { View, Text, StyleSheet, TouchableOpacity, Image, ImageBackground } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { Feather } from '@expo/vector-icons';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useRef } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { setTutorialComplete } from '@/storage/progress';
+import { useMetrics, HEADER_TOP_GAP, COLS, type Metrics } from '@/layout/metrics';
 
-const VERBS = ['spielen', 'spiele', 'spielst', 'spielt'];
+const ROWS = 3;
 
-export default function Tutorial3() {
-    const [verbIndex, setVerbIndex] = useState(0);
+const gridCells: { key: string; r: number; c: number; dark: boolean }[] = [];
+for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+        gridCells.push({ key: `${r}-${c}`, r, c, dark: (r + c) % 2 === 0 });
+    }
+}
 
-    const handleVerbTap = () => {
-        setVerbIndex((prev) => (prev + 1) % VERBS.length);
+export default function Tutorial4() {
+    const insets = useSafeAreaInsets();
+    const metrics = useMetrics();
+    const styles = useMemo(() => makeStyles(metrics), [metrics]);
+    const navigatedRef = useRef(false);
+
+    useFocusEffect(
+        useCallback(() => {
+            navigatedRef.current = false;
+        }, [])
+    );
+
+    const goToBoard = () => {
+        if (navigatedRef.current) return;
+        navigatedRef.current = true;
+        setTutorialComplete();
+        router.push('/board');
     };
 
     return (
-        <ImageBackground
-            source={require('@/assets/images/Background.png')}
-            resizeMode="cover"
-            style={styles.container}
-        >
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()}>
-                    <Feather name="arrow-left" size={24} color="#DCDADA" />
+        <LinearGradient colors={['#4A5AD1', '#0A1454']} style={styles.container}>
+            <View style={[styles.header, { top: insets.top + HEADER_TOP_GAP }]}>
+                <TouchableOpacity activeOpacity={0.6} onPress={() => router.back()}>
+                    <Feather name="arrow-left" size={26} color="#DCDADA" style={styles.headerIcon} />
                 </TouchableOpacity>
                 <Text style={styles.textCount}>4/4</Text>
             </View>
@@ -32,52 +50,68 @@ export default function Tutorial3() {
                         <Text style={styles.text}>Place the word in the correct color zone</Text>
                     </View>
 
-                    <View style={styles.buildSentence}>
+                    <View style={styles.board}>
+                        {gridCells.map((cell) => (
+                            <View
+                                key={cell.key}
+                                style={[
+                                    styles.cell,
+                                    {
+                                        left: cell.c * metrics.cellSize,
+                                        top: cell.r * metrics.cellSize,
+                                        backgroundColor: cell.dark
+                                            ? 'rgba(134, 134, 134, 0.4)'
+                                            : 'rgba(223, 223, 223, 0.4)',
+                                    },
+                                ]}
+                            />
+                        ))}
 
-                        <TouchableOpacity onPress={handleVerbTap} style={[styles.wordBox, styles.verb]}>
-                            <Text style={styles.wordText}>{VERBS[verbIndex]}</Text>
-                        </TouchableOpacity>
-
+                        <View style={styles.boardWord}>
+                            <Text style={styles.wordText}>spielt</Text>
+                        </View>
                     </View>
 
-                    <View style={styles.zoneBar}>
-                        <View style={[styles.wordBox, styles.subject]}>
-                            <Text style={styles.wordText}>Subject</Text>
-                        </View>
-                        <View style={[styles.wordBox, styles.zoneVerb]}>
-                            <Text style={styles.wordText}>Verb</Text>
-                        </View>
-                        <View style={[styles.wordBox, styles.object]}>
-                            <Text style={styles.wordText}>Object</Text>
+                    <View style={styles.zoneBarFrame}>
+                        <View style={styles.zoneBar}>
+                            <View style={[styles.wordBox, styles.subject]}>
+                                <Text style={styles.wordText}>Subject</Text>
+                            </View>
+                            <View style={[styles.wordBox, styles.zoneVerb]}>
+                                <Text style={styles.wordText}>Verb</Text>
+                            </View>
+                            <View style={[styles.wordBox, styles.object]}>
+                                <Text style={styles.wordText}>Object</Text>
+                            </View>
                         </View>
                     </View>
                 </View>
             </View>
 
             <View style={styles.nextContainer}>
-                <TouchableOpacity style={styles.nextShadow} onPress={() => router.push('/tutorial4')}>
+                <TouchableOpacity activeOpacity={0.6} style={styles.nextShadow} onPress={goToBoard}>
                     <LinearGradient colors={['#B38704', '#FFD65D']} style={styles.nextButton}>
                         <Text style={styles.nextTitle}>Start playing</Text>
                     </LinearGradient>
                 </TouchableOpacity>
             </View>
-        </ImageBackground>
+        </LinearGradient>
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = ({ contentWidth, sideGap, cellSize, vScale }: Metrics) => StyleSheet.create({
     container: {
         flex: 1,
     },
 
     header: {
         position: 'absolute',
-        top: 80,
-        left: 20,
-        right: 20,
+        left: sideGap,
+        right: sideGap,
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
+        zIndex: 10,
     },
 
     textCount: {
@@ -92,13 +126,22 @@ const styles = StyleSheet.create({
         textShadowRadius: 1,
     },
 
+    headerIcon: {
+        textShadowColor: '#000',
+        textShadowOffset: {
+            width: 1,
+            height: 1,
+        },
+        textShadowRadius: 1,
+    },
+
     body: {
         flex: 1,
     },
 
     contentContainer: {
-        marginTop: 250,
-        width: '90%',
+        marginTop: 250 * vScale,
+        width: contentWidth,
         alignSelf: 'center',
         alignItems: 'center',
     },
@@ -120,48 +163,74 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
 
-    buildSentence: {
-        width: '100%',
+    board: {
+        alignSelf: 'center',
+        marginBottom: 12,
+        width: contentWidth,
+        height: cellSize * ROWS + 4,
+        borderWidth: 2,
+        borderColor: '#000',
+    },
+
+    cell: {
+        position: 'absolute',
+        width: cellSize,
+        height: cellSize,
+    },
+
+    boardWord: {
+        position: 'absolute',
+        left: cellSize * 2,
+        top: cellSize * (ROWS - 1),
+        width: cellSize * 3,
+        height: cellSize,
+        backgroundColor: '#109B08',
+        borderWidth: 2,
+        borderColor: '#000',
         justifyContent: 'center',
-        flexDirection: 'row',
+        alignItems: 'center',
+    },
+
+    zoneBarFrame: {
+        alignSelf: 'center',
+        width: contentWidth,
+        height: cellSize + 4,
+        borderWidth: 2,
+        borderColor: '#000',
     },
 
     zoneBar: {
-        width: '100%',
-        marginHorizontal: 20,
-        flexDirection: 'row',
+        width: cellSize * COLS,
+        height: cellSize,
     },
 
     wordBox: {
-        height: 50,
+        position: 'absolute',
+        top: 0,
+        height: cellSize,
         borderColor: '#000',
         justifyContent: 'center',
         alignItems: 'center',
     },
 
     subject: {
+        left: 0,
+        width: cellSize * 2,
         backgroundColor: '#C2B116',
-        width: '20%',
-        borderWidth: 2,
-    },
-
-    verb: {
-        backgroundColor: '#109B08',
-        borderWidth: 2,
-        width: '30%',
     },
 
     zoneVerb: {
+        left: cellSize * 2,
+        width: cellSize * 3,
         backgroundColor: '#109B08',
-        borderBottomWidth: 2,
-        borderTopWidth: 2,
-        width: '30%',
+        borderLeftWidth: 2,
     },
 
     object: {
+        left: cellSize * 5,
+        width: cellSize * 4,
         backgroundColor: '#399AE0',
-        width: '50%',
-        borderWidth: 2,
+        borderLeftWidth: 2,
     },
 
     wordText: {
@@ -180,7 +249,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: 0,
         width: '100%',
-        height: 190,
+        height: 190 * vScale,
     },
 
     nextButton: {
@@ -204,8 +273,9 @@ const styles = StyleSheet.create({
     },
 
     nextShadow: {
-        marginTop: 15,
-        marginHorizontal: 20,
+        marginTop: 22 * vScale,
+        width: contentWidth,
+        alignSelf: 'center',
         shadowColor: '#000',
         shadowOffset: {
             width: 0,

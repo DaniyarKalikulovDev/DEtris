@@ -1,25 +1,40 @@
-import { View, Text, StyleSheet, TouchableOpacity, Image, ImageBackground } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { Feather } from '@expo/vector-icons';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMetrics, HEADER_TOP_GAP } from '@/layout/metrics';
 
 export default function Tutorial1() {
+    const insets = useSafeAreaInsets();
+    const { contentWidth, sideGap, vScale } = useMetrics();
+    const navigatedRef = useRef(false);
+
+    useFocusEffect(
+        useCallback(() => {
+            navigatedRef.current = false;
+        }, [])
+    );
+
+    const goNext = () => {
+        if (navigatedRef.current) return;
+        navigatedRef.current = true;
+        router.push('/tutorial2');
+    };
+
     return (
-        <ImageBackground
-            source={require('@/assets/images/Background.png')}
-            resizeMode="cover"
-            style={styles.container}
-        >
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()}>
-                    <Feather name="arrow-left" size={24} color="#DCDADA" />
+        <LinearGradient colors={['#4A5AD1', '#0A1454']} style={styles.container}>
+            <View style={[styles.header, { top: insets.top + HEADER_TOP_GAP, left: sideGap, right: sideGap }]}>
+                <TouchableOpacity activeOpacity={0.6} onPress={() => router.back()}>
+                    <Feather name="arrow-left" size={26} color="#DCDADA" style={styles.headerIcon} />
                 </TouchableOpacity>
                 <Text style={styles.textCount}>1/4</Text>
             </View>
 
             <View style={styles.body}>
-                <View style={styles.contentContainer}>
-                    <View style={styles.explanation}>
+                <View style={[styles.contentContainer, { width: contentWidth, marginTop: 250 * vScale }]}>
+                    <View style={[styles.explanation, { marginBottom: 60 * vScale }]}>
                         <Text style={styles.text}>Each color represents a grammatical role</Text>
                     </View>
 
@@ -40,14 +55,14 @@ export default function Tutorial1() {
                 </View>
             </View>
 
-            <View style={styles.nextContainer}>
-                <TouchableOpacity style={styles.nextShadow} onPress={() => router.push('/tutorial2')}>
+            <View style={[styles.nextContainer, { height: 190 * vScale }]}>
+                <TouchableOpacity activeOpacity={0.6} style={[styles.nextShadow, { width: contentWidth, marginTop: 22 * vScale }]} onPress={goNext}>
                     <LinearGradient colors={['#B38704', '#FFD65D']} style={styles.nextButton}>
                         <Text style={styles.nextTitle}>Next</Text>
                     </LinearGradient>
                 </TouchableOpacity>
             </View>
-        </ImageBackground>
+        </LinearGradient>
     );
 }
 
@@ -58,12 +73,10 @@ const styles = StyleSheet.create({
 
     header: {
         position: 'absolute',
-        top: 80,
-        left: 20,
-        right: 20,
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
+        zIndex: 10,
     },
 
     textCount: {
@@ -78,13 +91,20 @@ const styles = StyleSheet.create({
         textShadowRadius: 1,
     },
 
+    headerIcon: {
+        textShadowColor: '#000',
+        textShadowOffset: {
+            width: 1,
+            height: 1,
+        },
+        textShadowRadius: 1,
+    },
+
     body: {
         flex: 1,
     },
 
     contentContainer: {
-        marginTop: 250,
-        width: '90%',
         alignSelf: 'center',
         alignItems: 'center',
     },
@@ -92,7 +112,6 @@ const styles = StyleSheet.create({
     explanation: {
         width: '100%',
         height: 50,
-        marginBottom: 40,
         borderWidth: 2,
         borderColor: '#000',
         backgroundColor: 'rgba(255, 255, 255, 0.8)',
@@ -136,7 +155,6 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: 0,
         width: '100%',
-        height: 190,
     },
 
     nextButton: {
@@ -160,8 +178,7 @@ const styles = StyleSheet.create({
     },
 
     nextShadow: {
-        marginTop: 15,
-        marginHorizontal: 20,
+        alignSelf: 'center',
         shadowColor: '#000',
         shadowOffset: {
             width: 0,

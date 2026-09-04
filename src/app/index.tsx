@@ -12,7 +12,9 @@ import { useMetrics, HEADER_TOP_GAP } from '@/layout/metrics';
 // Без кода страны: Apple сама уводит человека в его витрину. Ссылка вида
 // /kz/ или /us/ отправила бы получателя в чужой магазин с другим языком.
 const APP_STORE_URL = 'https://apps.apple.com/app/id6805521254';
-const INVITE_TEXT = 'Check out DEtris — a fun way to learn German grammar!';
+// Совпадает с первой строкой описания в App Store: человек переходит
+// по ссылке и видит ту же фразу.
+const INVITE_TEXT = 'Check out DEtris — learn German grammar by playing!';
 
 const BOTTOM_PANEL_HEIGHT = 190;
 // Ширина совпадает с imageWidth сплеша в app.json и потому не масштабируется:
@@ -44,7 +46,7 @@ export default function HomeScreen() {
         Share.share(
             Platform.OS === 'ios'
                 ? { message: INVITE_TEXT, url: APP_STORE_URL }
-                : { message: `${INVITE_TEXT}\n${APP_STORE_URL}` }
+                : { message: `${INVITE_TEXT}\n\n${APP_STORE_URL}` }
         );
     };
 

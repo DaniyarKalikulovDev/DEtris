@@ -1096,11 +1096,16 @@ export default function BoardScreen() {
                         <TouchableOpacity
                             activeOpacity={0.6}
                             style={styles.leaveButton}
-                            onPress={() => {
+                            onPress={async () => {
                                 // Рекорд сохраняем и при выходе посреди игры:
                                 // submitScore записывает только если счёт выше прежнего,
                                 // так что лишним вызовом ничего не испортить.
-                                submitScore(score);
+                                //
+                                // Дожидаемся записи перед уходом. Главный экран
+                                // читает рекорд сразу при появлении и без ожидания
+                                // успевал прочитать прежнее значение — новый рекорд
+                                // показывался только со второго захода.
+                                await submitScore(score);
                                 router.replace('/');
                             }}
                         >

@@ -47,7 +47,7 @@ export default function Tutorial4() {
             <View style={styles.body}>
                 <View style={styles.contentContainer}>
                     <View style={styles.explanation}>
-                        <Text style={styles.text}>Place the word in the correct color zone</Text>
+                        <Text style={styles.text}>Drag to move, swipe down to drop the word</Text>
                     </View>
 
                     <View style={styles.board}>

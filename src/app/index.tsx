@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, TouchableOpacity, Image, Share } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Share, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
@@ -8,6 +8,11 @@ import { getTutorialComplete, getHighScore } from '@/storage/progress';
 import ScrollingBackground from '@/components/scrolling-background';
 import SettingsModal from '@/components/settings-modal';
 import { useMetrics, HEADER_TOP_GAP } from '@/layout/metrics';
+
+// Без кода страны: Apple сама уводит человека в его витрину. Ссылка вида
+// /kz/ или /us/ отправила бы получателя в чужой магазин с другим языком.
+const APP_STORE_URL = 'https://apps.apple.com/app/id6805521254';
+const INVITE_TEXT = 'Check out DEtris — a fun way to learn German grammar!';
 
 const BOTTOM_PANEL_HEIGHT = 190;
 // Ширина совпадает с imageWidth сплеша в app.json и потому не масштабируется:
@@ -33,9 +38,14 @@ export default function HomeScreen() {
     };
 
     const handleInvite = () => {
-        Share.share({
-            message: 'Check out DEtris — a fun way to learn German grammar! ',
-        });
+        // На iOS ссылку передаём отдельным полем — тогда в сообщениях
+        // и почте она разворачивается в карточку приложения с иконкой.
+        // Android поле url игнорирует, там ссылка должна быть внутри текста.
+        Share.share(
+            Platform.OS === 'ios'
+                ? { message: INVITE_TEXT, url: APP_STORE_URL }
+                : { message: `${INVITE_TEXT}\n${APP_STORE_URL}` }
+        );
     };
 
     return (

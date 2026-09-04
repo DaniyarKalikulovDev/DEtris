@@ -8,6 +8,7 @@ import { MUSIC_TRACKS } from '@/audio/tracks';
 import { useSettings } from '@/settings/useSettings';
 import { updateSetting } from '@/settings/store';
 import { useMetrics, HEADER_TOP_GAP } from '@/layout/metrics';
+import { selectionTick } from '@/haptics';
 
 export default function MusicTrackScreen() {
     const insets = useSafeAreaInsets();
@@ -17,6 +18,7 @@ export default function MusicTrackScreen() {
     const selectTrack = (id: string) => {
         updateSetting('musicTrackId', id);
         setMusicTrack(id);
+        selectionTick();
     };
 
     return (

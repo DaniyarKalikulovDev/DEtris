@@ -9,6 +9,7 @@ import { musicPlayer } from '@/audio/music';
 import { useSettings } from '@/settings/useSettings';
 import { updateSetting } from '@/settings/store';
 import { useMetrics, HEADER_TOP_GAP } from '@/layout/metrics';
+import { selectionTick } from '@/haptics';
 
 interface Props {
     visible: boolean;
@@ -41,6 +42,24 @@ export default function SettingsModal({ visible, onClose }: Props) {
         }
     };
 
+    const setFlag = (key: 'soundsEnabled' | 'vibrationEnabled' | 'ghostEnabled', value: boolean) => {
+        updateSetting(key, value);
+    };
+
+    const setTapSplit = (horizontal: boolean) => {
+        updateSetting('tapSplitMode', horizontal ? 'horizontal' : 'vertical');
+    };
+
+    // Нажать можно двумя способами: по всей строке и прямо по переключателю.
+    // Системный переключатель при прямом нажатии щёлкает сам, поэтому свой
+    // отклик добавляем только строке — иначе по ползунку приходило бы два.
+    // Щелчок идёт после записи: включил вибрацию — почувствовал
+    // подтверждение, выключил — тишина, значение уже новое.
+    const pressRow = (apply: () => void) => () => {
+        apply();
+        selectionTick();
+    };
+
     return (
         <Animated.View
             style={[styles.overlay, { transform: [{ translateY }] }]}
@@ -56,7 +75,7 @@ export default function SettingsModal({ visible, onClose }: Props) {
                 </View>
 
                 <View style={styles.body}>
-                    <TouchableOpacity activeOpacity={0.6} style={[styles.row, { width: contentWidth }]} onPress={() => toggleMusic(!settings.musicEnabled)}>
+                    <TouchableOpacity activeOpacity={0.6} style={[styles.row, { width: contentWidth }]} onPress={pressRow(() => toggleMusic(!settings.musicEnabled))}>
                         <Text style={styles.rowLabel}>Music</Text>
                         <Switch
                             value={settings.musicEnabled}
@@ -66,31 +85,31 @@ export default function SettingsModal({ visible, onClose }: Props) {
                         />
                     </TouchableOpacity>
 
-                    <TouchableOpacity activeOpacity={0.6} style={[styles.row, { width: contentWidth }]} onPress={() => updateSetting('soundsEnabled', !settings.soundsEnabled)}>
+                    <TouchableOpacity activeOpacity={0.6} style={[styles.row, { width: contentWidth }]} onPress={pressRow(() => setFlag('soundsEnabled', !settings.soundsEnabled))}>
                         <Text style={styles.rowLabel}>Sounds</Text>
                         <Switch
                             value={settings.soundsEnabled}
-                            onValueChange={(value) => updateSetting('soundsEnabled', value)}
+                            onValueChange={(value) => setFlag('soundsEnabled', value)}
                             trackColor={{ false: '#3A3A3A', true: '#C4A53F' }}
                             thumbColor="#C4A53F"
                         />
                     </TouchableOpacity>
 
-                    <TouchableOpacity activeOpacity={0.6} style={[styles.row, { width: contentWidth }]} onPress={() => updateSetting('vibrationEnabled', !settings.vibrationEnabled)}>
+                    <TouchableOpacity activeOpacity={0.6} style={[styles.row, { width: contentWidth }]} onPress={pressRow(() => setFlag('vibrationEnabled', !settings.vibrationEnabled))}>
                         <Text style={styles.rowLabel}>Vibration</Text>
                         <Switch
                             value={settings.vibrationEnabled}
-                            onValueChange={(value) => updateSetting('vibrationEnabled', value)}
+                            onValueChange={(value) => setFlag('vibrationEnabled', value)}
                             trackColor={{ false: '#3A3A3A', true: '#C4A53F' }}
                             thumbColor="#C4A53F"
                         />
                     </TouchableOpacity>
 
-                    <TouchableOpacity activeOpacity={0.6} style={[styles.row, { width: contentWidth }]} onPress={() => updateSetting('ghostEnabled', !settings.ghostEnabled)}>
+                    <TouchableOpacity activeOpacity={0.6} style={[styles.row, { width: contentWidth }]} onPress={pressRow(() => setFlag('ghostEnabled', !settings.ghostEnabled))}>
                         <Text style={styles.rowLabel}>Ghost piece</Text>
                         <Switch
                             value={settings.ghostEnabled}
-                            onValueChange={(value) => updateSetting('ghostEnabled', value)}
+                            onValueChange={(value) => setFlag('ghostEnabled', value)}
                             trackColor={{ false: '#3A3A3A', true: '#C4A53F' }}
                             thumbColor="#C4A53F"
                         />
@@ -99,12 +118,12 @@ export default function SettingsModal({ visible, onClose }: Props) {
                     <TouchableOpacity
                         activeOpacity={0.6}
                         style={[styles.row, { width: contentWidth }]}
-                        onPress={() => updateSetting('tapSplitMode', settings.tapSplitMode === 'horizontal' ? 'vertical' : 'horizontal')}
+                        onPress={pressRow(() => setTapSplit(settings.tapSplitMode !== 'horizontal'))}
                     >
                         <Text style={styles.rowLabel}>Horizontal tap zones</Text>
                         <Switch
                             value={settings.tapSplitMode === 'horizontal'}
-                            onValueChange={(value) => updateSetting('tapSplitMode', value ? 'horizontal' : 'vertical')}
+                            onValueChange={setTapSplit}
                             trackColor={{ false: '#3A3A3A', true: '#C4A53F' }}
                             thumbColor="#C4A53F"
                         />

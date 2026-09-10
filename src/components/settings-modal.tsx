@@ -22,8 +22,8 @@ export default function SettingsModal({ visible, onClose }: Props) {
     const settings = useSettings();
     const translateY = useRef(new Animated.Value(-height)).current;
 
-    // Высота в зависимостях, чтобы при смене размера окна закрытая панель
-    // перепрыгнула за новый край экрана и не выглянула из-под верхней кромки.
+    // Height is in the dependencies so that on a window resize the closed
+    // panel jumps past the new screen edge instead of peeking out at the top.
     useEffect(() => {
         Animated.timing(translateY, {
             toValue: visible ? 0 : -height,
@@ -50,11 +50,11 @@ export default function SettingsModal({ visible, onClose }: Props) {
         updateSetting('tapSplitMode', horizontal ? 'horizontal' : 'vertical');
     };
 
-    // Нажать можно двумя способами: по всей строке и прямо по переключателю.
-    // Системный переключатель при прямом нажатии щёлкает сам, поэтому свой
-    // отклик добавляем только строке — иначе по ползунку приходило бы два.
-    // Щелчок идёт после записи: включил вибрацию — почувствовал
-    // подтверждение, выключил — тишина, значение уже новое.
+    // A row can be pressed two ways: anywhere on it, or on the switch itself.
+    // The system switch ticks on its own when pressed directly, so our own
+    // feedback goes on the row only — otherwise the switch would give two.
+    // The tick comes after the write: turn vibration on and you feel the
+    // confirmation, turn it off and there is silence, the value already new.
     const pressRow = (apply: () => void) => () => {
         apply();
         selectionTick();

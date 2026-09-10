@@ -29,9 +29,9 @@ const INPUT_LOCK_DELAY = 300;
 const SENTENCE_COMPLETE_DELAY = 1000;
 
 const AXIS_LOCK_DISTANCE = 12;
-const HARD_DROP_DISTANCE = 28;   // сколько вести вниз, чтобы взмах засчитался
-const FLICK_VELOCITY = 0.45;     // порог резкости взмаха для мгновенного падения
-const VERTICAL_RATIO = 1.2;      // насколько движение вниз должно преобладать над боковым
+const HARD_DROP_DISTANCE = 28;   // how far down the swipe must travel to count
+const FLICK_VELOCITY = 0.45;     // how sharp the flick must be to drop instantly
+const VERTICAL_RATIO = 1.2;      // how much downward motion must beat sideways
 const RESULT_HAPTIC_DELAY = 150;
 
 const SENTENCE_SCORE_BASE = 10;
@@ -86,9 +86,9 @@ const LEVEL_COLORS = [
 ];
 const levelColor = (level: number) => LEVEL_COLORS[Math.min(level, LEVEL_COLORS.length) - 1];
 
-// Границы клеток округляются к целым пикселям, а ширина считается как разница
-// двух границ. Иначе на дробном размере клетки между соседними блоками
-// проступают щели в полпикселя.
+// Cell edges round to whole pixels and widths are the difference between two
+// edges. Otherwise a fractional cell size leaves half-pixel seams between
+// neighboring blocks.
 const makeCellMath = (cellSize: number) => {
     const cellEdge = (n: number) => Math.round(n * cellSize);
     const cellSpan = (from: number, count: number) => cellEdge(from + count) - cellEdge(from);
@@ -132,8 +132,8 @@ export default function BoardScreen() {
         settingsRef.current = settings;
     }, [settings]);
 
-    // PanResponder создаётся один раз и навсегда запирает в себе замыкания
-    // первого рендера, поэтому размеры он читает через ref, а не напрямую.
+    // PanResponder is created once and permanently captures the closures of
+    // the first render, so it reads sizes through a ref rather than directly.
     const metricsRef = useRef(metrics);
     useEffect(() => {
         metricsRef.current = metrics;
@@ -145,10 +145,10 @@ export default function BoardScreen() {
     const gameStartPlayer = useAudioPlayer(require('@/assets/sounds/game-start.mp3'));
     gameStartPlayer.volume = 0.6;
 
-    // Повторно запустить один и тот же плеер можно только перемоткой в начало,
-    // а она асинхронная. При быстрых нажатиях перемотки и запуски накладываются
-    // друг на друга и звук пропадает. Пул из нескольких экземпляров решает это:
-    // пока один доигрывает, следующий запуск берёт свободный.
+    // Replaying one player means seeking back to the start, and that seek is
+    // async. Under rapid taps the seeks and plays overlap and the sound drops
+    // out. A pool of instances fixes it: while one is still finishing, the
+    // next play takes a free one.
     const tapPool = [
         useAudioPlayer(require('@/assets/sounds/tap-sound.mp3')),
         useAudioPlayer(require('@/assets/sounds/tap-sound.mp3')),
@@ -165,8 +165,9 @@ export default function BoardScreen() {
 
     const playSfx = (player: ReturnType<typeof useAudioPlayer>, attempt = 0) => {
         if (!settingsRef.current.soundsEnabled) return;
-        // Сразу после входа на экран файл ещё грузится. Звук не выбрасываем,
-        // а ждём готовности — иначе теряется стартовый звук и первые действия.
+        // Right after the screen opens the file is still loading. Rather than
+        // drop the sound, wait for it — otherwise the start sound and the
+        // first few actions are lost.
         if (!player.isLoaded) {
             if (attempt >= 20) return;
             pendingSfxRef.current.push(setTimeout(() => playSfx(player, attempt + 1), 100));
@@ -194,8 +195,8 @@ export default function BoardScreen() {
 
     const triggerHaptic = (kind: 'selection' | 'light' | 'medium' | 'success' | 'error') => {
         if (!settingsRef.current.vibrationEnabled) return;
-        // selection — специальный лёгкий щелчок для перехода между значениями,
-        // тот же, что при прокрутке колёсика выбора. Подходит для смены колонки.
+        // selection is the light tick meant for moving between values, the
+        // same one a picker wheel gives. It suits a column change.
         if (kind === 'selection') Haptics.selectionAsync();
         else if (kind === 'light') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         else if (kind === 'medium') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -279,10 +280,10 @@ export default function BoardScreen() {
     const wrongBlockOpacity = useRef(new Animated.Value(1)).current;
     const wrongBlockScale = useRef(new Animated.Value(1)).current;
 
-    // Возврат видимости — только после того, как блок уже переставлен наверх.
-    // Если сбрасывать это прямо при появлении нового блока, значение применится
-    // мгновенно, а перемещение — лишь на следующем кадре, и погасший блок
-    // на мгновение вспыхивает на старом месте внизу.
+    // Visibility comes back only once the block has already been moved to the
+    // top. Resetting it as the new block appears applies the value at once
+    // while the move lands a frame later, so the faded block flashes for an
+    // instant at its old position below.
     useEffect(() => {
         wrongBlockOpacity.stopAnimation();
         wrongBlockOpacity.setValue(1);
@@ -379,9 +380,9 @@ export default function BoardScreen() {
         playHeartsEntrance();
         startGravityDelay();
         playSfx(gameStartPlayer);
-        // Считаем от постоянной величины, а не от текущей громкости: при быстром
-        // перезапуске экран может открыться, пока музыка ещё приглушена, и тогда
-        // "восстановление" вернуло бы её к приглушенному уровню.
+        // Measured from a constant rather than the current volume: on a quick
+        // restart the screen can open while the music is still ducked, and
+        // then "restoring" would return it to the ducked level.
         let duckTimeout: ReturnType<typeof setTimeout> | null = null;
         if (settingsRef.current.musicEnabled && settingsRef.current.soundsEnabled) {
             musicPlayer.volume = MUSIC_VOLUME * 0.3;
@@ -752,22 +753,24 @@ export default function BoardScreen() {
             onPanResponderMove: (_, gesture) => {
                 if (evaluatedRef.current || hardDroppedRef.current) return;
 
-                // Горизонталь работает всегда, независимо от движения вниз:
-                // палец зажат — блок следует за ним влево-вправо.
+                // Horizontal movement always works, regardless of any downward
+                // motion: while the finger is held the block follows it left
+                // and right.
                 const type = slotOrderRef.current[slotIdxRef.current];
                 const width = ZONES[type].width;
                 const sensitivity = settingsRef.current.touchSensitivity;
                 const sensitivityMultiplier = 0.6 + sensitivity;
                 const colDelta = Math.round((gesture.dx * sensitivityMultiplier) / metricsRef.current.cellSize);
                 const newCol = Math.max(0, Math.min(COLS - width, dragStartColRef.current + colDelta));
-                // Отклик только на самом переходе в новую колонку, а не на каждом
-                // событии движения — иначе это была бы непрерывная тряска.
+                // Feedback fires on the move into a new column only, not on
+                // every motion event — otherwise it would be one long rumble.
                 if (newCol !== blockColRef.current) triggerHaptic('selection');
                 updateBlockCol(newCol);
 
-                // Пока палец не летит вниз, считаем текущую колонку намеренной.
-                // Во время резкого взмаха она замирает — в неё и вернём блок,
-                // чтобы уводящий вбок палец не сбивал прицел.
+                // While the finger is not flying downward, treat the current
+                // column as the intended one. During a sharp flick it freezes,
+                // and that is the column the block returns to, so a finger
+                // drifting sideways does not spoil the aim.
                 if (Math.abs(gesture.vy) < FLICK_VELOCITY / 2) {
                     preDropColRef.current = newCol;
                 }
@@ -776,8 +779,9 @@ export default function BoardScreen() {
             onPanResponderRelease: (evt, gesture) => {
                 if (hardDroppedRef.current || evaluatedRef.current) return;
 
-                // Падение — только по лёгкому взмаху вниз с отрывом пальца.
-                // Пока палец зажат, блок двигается исключительно влево-вправо.
+                // A drop happens only on a light downward flick that lifts the
+                // finger. While the finger is held the block moves strictly
+                // left and right.
                 const absX = Math.abs(gesture.dx);
                 const absY = Math.abs(gesture.dy);
                 if (
@@ -785,14 +789,15 @@ export default function BoardScreen() {
                     gesture.dy > HARD_DROP_DISTANCE &&
                     absY > absX * VERTICAL_RATIO
                 ) {
-                    // Возвращаем колонку, выбранную до броска: при взмахе палец
-                    // почти всегда уходит вбок, и без этого блок сносило.
+                    // Restore the column chosen before the throw: a flick
+                    // almost always drags the finger sideways, and without
+                    // this the block drifted off target.
                     updateBlockCol(preDropColRef.current);
                     triggerHardDrop();
                     return;
                 }
 
-                // Короткое касание без сдвига — смена слова.
+                // A short tap with no movement changes the word.
                 if (absX >= AXIS_LOCK_DISTANCE || absY >= AXIS_LOCK_DISTANCE) return;
 
                 const isForward =
@@ -1097,14 +1102,15 @@ export default function BoardScreen() {
                             activeOpacity={0.6}
                             style={styles.leaveButton}
                             onPress={async () => {
-                                // Рекорд сохраняем и при выходе посреди игры:
-                                // submitScore записывает только если счёт выше прежнего,
-                                // так что лишним вызовом ничего не испортить.
+                                // Save the high score on leaving mid-game too:
+                                // submitScore writes only when the score beats
+                                // the previous one, so an extra call is safe.
                                 //
-                                // Дожидаемся записи перед уходом. Главный экран
-                                // читает рекорд сразу при появлении и без ожидания
-                                // успевал прочитать прежнее значение — новый рекорд
-                                // показывался только со второго захода.
+                                // Wait for the write before navigating away.
+                                // The home screen reads the high score as it
+                                // appears, and without the wait it usually won
+                                // the race and read the old value — a new
+                                // record showed up only on the second visit.
                                 await submitScore(score);
                                 router.replace('/');
                             }}
@@ -1248,8 +1254,8 @@ const makeStyles = ({ contentWidth, sideGap, cellSize, isWide }: Metrics) => Sty
         fontWeight: '900',
     },
 
-    // Во всю ширину намеренно: это нижняя граница шапки, а шапка —
-    // сплошная полоса от края до края, как строка состояния.
+    // Full width on purpose: this is the bottom edge of the header, and the
+    // header is a solid band from edge to edge, like a status bar.
     headerDivider: {
         height: 2,
         width: '100%',
@@ -1289,10 +1295,10 @@ const makeStyles = ({ contentWidth, sideGap, cellSize, isWide }: Metrics) => Sty
         alignItems: 'center',
     },
 
-    // На широком экране под доской остаётся много места, и прижатая к верху
-    // композиция выглядит незаконченной — там свободное место делится поровну
-    // сверху и снизу. На телефоне запас маленький, и центрирование сдвинуло бы
-    // всю игру вниз относительно привычного положения, поэтому там верх.
+    // A wide screen leaves a lot of room below the board, where a top-aligned
+    // composition looks unfinished, so the free space is split evenly above
+    // and below. On a phone the slack is small and centering would push the
+    // whole game down from its familiar position, so there it stays at top.
     body: {
         flex: 1,
         justifyContent: isWide ? 'center' : 'flex-start',

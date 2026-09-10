@@ -6,8 +6,8 @@ import { MUSIC_TRACKS, DEFAULT_MUSIC_TRACK_ID } from './tracks';
 
 const POSITION_KEY = 'detris.musicPosition';
 
-/** Базовая громкость музыки. Приглушение всегда считается от неё,
- *  иначе повторное приглушение поверх приглушенной ступенчато уводит громкость в ноль. */
+/** Base music volume. Ducking is always measured from it; otherwise ducking
+ *  on top of already-ducked audio walks the volume down to zero in steps. */
 export const MUSIC_VOLUME = 0.35;
 
 const defaultTrack = MUSIC_TRACKS.find((track) => track.id === DEFAULT_MUSIC_TRACK_ID)!;

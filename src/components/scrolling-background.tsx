@@ -16,9 +16,9 @@ interface Props {
 export default function ScrollingBackground({ children }: Props) {
     const { width, height } = useWindowDimensions();
 
-    // Узор перекрывает экран с запасом и медленно ползёт по диагонали.
-    // На планшете экран шире, поэтому размеры и ход панорамы пересчитываются
-    // от текущего окна, а не от снятого один раз при импорте.
+    // The pattern overlaps the screen with room to spare and drifts slowly on
+    // a diagonal. A tablet screen is wider, so the sizes and the pan distance
+    // are recomputed from the current window rather than one read at import.
     const { imageWidth, imageHeight, panX, panY } = useMemo(() => {
         const h = height * ZOOM;
         const w = Math.max(h * PATTERN_ASPECT, width * ZOOM);

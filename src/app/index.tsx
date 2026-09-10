@@ -9,16 +9,17 @@ import ScrollingBackground from '@/components/scrolling-background';
 import SettingsModal from '@/components/settings-modal';
 import { useMetrics, HEADER_TOP_GAP } from '@/layout/metrics';
 
-// Без кода страны: Apple сама уводит человека в его витрину. Ссылка вида
-// /kz/ или /us/ отправила бы получателя в чужой магазин с другим языком.
+// No country code: Apple sends each person to their own storefront. A /kz/
+// or /us/ link would drop the recipient into a foreign store in another
+// language.
 const APP_STORE_URL = 'https://apps.apple.com/app/id6805521254';
-// Совпадает с первой строкой описания в App Store: человек переходит
-// по ссылке и видит ту же фразу.
+// Matches the opening line of the App Store description, so the phrase read
+// here is the one seen after following the link.
 const INVITE_TEXT = 'Check out DEtris — learn German grammar by playing!';
 
 const BOTTOM_PANEL_HEIGHT = 190;
-// Ширина совпадает с imageWidth сплеша в app.json и потому не масштабируется:
-// иначе на планшете логотип прыгнул бы в размере при передаче кадра.
+// Matches the splash imageWidth in app.json and therefore does not scale:
+// otherwise the logo would jump in size on a tablet during the hand-off.
 const LOGO_WIDTH = 230;
 const LOGO_ASPECT = 1200 / 336;
 
@@ -40,9 +41,9 @@ export default function HomeScreen() {
     };
 
     const handleInvite = () => {
-        // На iOS ссылку передаём отдельным полем — тогда в сообщениях
-        // и почте она разворачивается в карточку приложения с иконкой.
-        // Android поле url игнорирует, там ссылка должна быть внутри текста.
+        // On iOS the link goes in its own field, which lets Messages and Mail
+        // expand it into an app card with the icon. Android ignores the url
+        // field, so there the link has to live inside the message text.
         Share.share(
             Platform.OS === 'ios'
                 ? { message: INVITE_TEXT, url: APP_STORE_URL }

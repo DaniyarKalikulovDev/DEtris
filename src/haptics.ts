@@ -2,9 +2,9 @@ import * as Haptics from 'expo-haptics';
 import { getSettings } from '@/settings/store';
 
 /**
- * Лёгкий щелчок выбора — тот же, что даёт система при прокрутке колёсика
- * значений. Настройку вибрации читает сам, чтобы вызывающему коду не
- * приходилось про неё помнить и чтобы отклик везде был одинаковый.
+ * The light selection tick the system gives when a picker wheel moves
+ * between values. Reads the vibration setting itself so callers never have
+ * to remember it and the feedback stays identical everywhere.
  */
 export const selectionTick = () => {
     if (!getSettings().vibrationEnabled) return;

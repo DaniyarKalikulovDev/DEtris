@@ -150,8 +150,8 @@ const makeStyles = ({ contentWidth, sideGap, cellSize, vScale }: Metrics) => Sty
         flexDirection: 'row',
     },
 
-    // Линия делит экран на зоны касания. Снизу она не доходит до кнопки
-    // ровно настолько же, насколько сверху отступает от зелёного блока.
+    // The line splits the screen into tap zones. Its gap to the button below
+    // matches its gap to the green block above.
     dividerArea: {
         flex: 1,
         paddingTop: 20,

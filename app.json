@@ -36,9 +36,9 @@
           "imageWidth": 230,
           "resizeMode": "contain",
           "android": {
-            "image": "./assets/images/Logo.png",
+            "image": "./assets/images/splash-android.png",
             "backgroundColor": "#2A3793",
-            "imageWidth": 230,
+            "imageWidth": 288,
             "resizeMode": "contain"
           }
         }

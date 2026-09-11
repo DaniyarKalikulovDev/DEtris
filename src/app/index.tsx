@@ -18,8 +18,10 @@ const APP_STORE_URL = 'https://apps.apple.com/app/id6805521254';
 const INVITE_TEXT = 'Check out DEtris — learn German grammar by playing!';
 
 const BOTTOM_PANEL_HEIGHT = 190;
-// Matches the splash imageWidth in app.json and therefore does not scale:
+// Matches the iOS splash imageWidth in app.json and therefore does not scale:
 // otherwise the logo would jump in size on a tablet during the hand-off.
+// Android cannot reach this size — the system crops its splash icon to a
+// 192dp circle, so there the logo stays smaller.
 const LOGO_WIDTH = 230;
 const LOGO_ASPECT = 1200 / 336;
 

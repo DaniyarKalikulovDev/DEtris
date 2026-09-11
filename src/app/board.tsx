@@ -163,28 +163,55 @@ export default function BoardScreen() {
 
     const pendingSfxRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
+    // Once a clip has finished, park the player back at the start while
+    // nothing is waiting on it, so the next effect can play without a rewind.
+    const rewindTimersRef = useRef(new Map<object, ReturnType<typeof setTimeout>>());
+    const scheduleRewind = (player: ReturnType<typeof useAudioPlayer>) => {
+        const id = setTimeout(() => {
+            rewindTimersRef.current.delete(player);
+            player.pause();
+            player.seekTo(0).catch(() => {});
+        }, player.duration * 1000 + 120);
+        rewindTimersRef.current.set(player, id);
+    };
+
     const playSfx = (player: ReturnType<typeof useAudioPlayer>, attempt = 0) => {
         if (!settingsRef.current.soundsEnabled) return;
         // Right after the screen opens the file is still loading. Rather than
         // drop the sound, wait for it — otherwise the start sound and the
         // first few actions are lost.
-        if (!player.isLoaded) {
+        if (!player.duration) {
             if (attempt >= 20) return;
             pendingSfxRef.current.push(setTimeout(() => playSfx(player, attempt + 1), 100));
             return;
         }
-        // Seek and play are issued separately, not chained. Chaining made play
-        // conditional on the seek resolving, and on Android seeking a player
-        // that had already finished never resolved, so every effect played
-        // exactly once and stayed silent from then on.
-        player.seekTo(0).catch(() => {});
-        player.play();
+        const start = () => {
+            player.play();
+            scheduleRewind(player);
+        };
+        // A player parked at the start plays instantly; one left at the end of
+        // its clip has to be rewound first, and on Android that rewind can take
+        // long enough to lose the sound. scheduleRewind keeps players parked at
+        // the start, so this is the path almost every effect takes.
+        const pending = rewindTimersRef.current.get(player);
+        if (pending) {
+            clearTimeout(pending);
+            rewindTimersRef.current.delete(player);
+        }
+        if (!player.currentTime) {
+            start();
+            return;
+        }
+        player.pause();
+        player.seekTo(0).then(start).catch(() => {});
     };
 
     useEffect(() => {
         return () => {
             pendingSfxRef.current.forEach(clearTimeout);
             pendingSfxRef.current = [];
+            rewindTimersRef.current.forEach(clearTimeout);
+            rewindTimersRef.current.clear();
         };
     }, []);
 

@@ -2,7 +2,7 @@ import { View, Text, StyleSheet, TouchableOpacity, type GestureResponderEvent } 
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAudioPlayer } from 'expo-audio';
 import { useSettings } from '@/settings/useSettings';
@@ -18,6 +18,8 @@ export default function Tutorial3() {
     const tapPlayer = useAudioPlayer(require('@/assets/sounds/tap-sound.mp3'));
     const [verbIndex, setVerbIndex] = useState(0);
     const navigatedRef = useRef(false);
+    const retryRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+    const rewindRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useFocusEffect(
         useCallback(() => {
@@ -25,14 +27,44 @@ export default function Tutorial3() {
         }, [])
     );
 
+    useEffect(() => () => {
+        retryRef.current.forEach(clearTimeout);
+        retryRef.current = [];
+    }, []);
+
+    // Same handling as the board: play, then park the player back at the start
+    // once the clip ends, because on Android restarting one that sits at its
+    // end is slow enough to lose the sound.
+    const start = () => {
+        tapPlayer.play();
+        const id = setTimeout(() => {
+            rewindRef.current = null;
+            tapPlayer.pause();
+            tapPlayer.seekTo(0).catch(() => {});
+        }, tapPlayer.duration * 1000 + 120);
+        rewindRef.current = id;
+        retryRef.current.push(id);
+    };
+
+    const playTap = () => {
+        if (!tapPlayer.duration) return;
+        if (rewindRef.current) {
+            clearTimeout(rewindRef.current);
+            rewindRef.current = null;
+        }
+        if (!tapPlayer.currentTime) {
+            start();
+            return;
+        }
+        tapPlayer.pause();
+        tapPlayer.seekTo(0).then(start).catch(() => {});
+    };
+
     const handleVerbTap = (e: GestureResponderEvent) => {
         const isRightSide = e.nativeEvent.pageX > metrics.width / 2;
         const direction = isRightSide ? 1 : -1;
         setVerbIndex((prev) => (prev + direction + VERBS.length) % VERBS.length);
-        if (settings.soundsEnabled) {
-            tapPlayer.seekTo(0).catch(() => {});
-            tapPlayer.play();
-        }
+        if (settings.soundsEnabled) playTap();
     };
 
     const goNext = () => {

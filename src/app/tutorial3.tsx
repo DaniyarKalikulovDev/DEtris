@@ -30,7 +30,8 @@ export default function Tutorial3() {
         const direction = isRightSide ? 1 : -1;
         setVerbIndex((prev) => (prev + direction + VERBS.length) % VERBS.length);
         if (settings.soundsEnabled) {
-            tapPlayer.seekTo(0).then(() => tapPlayer.play());
+            tapPlayer.seekTo(0).catch(() => {});
+            tapPlayer.play();
         }
     };
 

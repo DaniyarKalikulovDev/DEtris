@@ -173,7 +173,12 @@ export default function BoardScreen() {
             pendingSfxRef.current.push(setTimeout(() => playSfx(player, attempt + 1), 100));
             return;
         }
-        player.seekTo(0).then(() => player.play()).catch(() => {});
+        // Seek and play are issued separately, not chained. Chaining made play
+        // conditional on the seek resolving, and on Android seeking a player
+        // that had already finished never resolved, so every effect played
+        // exactly once and stayed silent from then on.
+        player.seekTo(0).catch(() => {});
+        player.play();
     };
 
     useEffect(() => {

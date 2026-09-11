@@ -2,11 +2,12 @@ import { View, Text, StyleSheet, TouchableOpacity, type GestureResponderEvent } 
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAudioPlayer } from 'expo-audio';
 import { useSettings } from '@/settings/useSettings';
 import { useMetrics, HEADER_TOP_GAP, type Metrics } from '@/layout/metrics';
+import { SFX } from '@/audio/sfx';
 
 const VERBS = ['spielen', 'spiele', 'spielst', 'spielt'];
 
@@ -15,11 +16,9 @@ export default function Tutorial3() {
     const metrics = useMetrics();
     const styles = useMemo(() => makeStyles(metrics), [metrics]);
     const settings = useSettings();
-    const tapPlayer = useAudioPlayer(require('@/assets/sounds/tap-sound.mp3'));
+    const tapPlayer = useAudioPlayer(SFX.tap);
     const [verbIndex, setVerbIndex] = useState(0);
     const navigatedRef = useRef(false);
-    const retryRef = useRef<ReturnType<typeof setTimeout>[]>([]);
-    const rewindRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useFocusEffect(
         useCallback(() => {
@@ -27,54 +26,15 @@ export default function Tutorial3() {
         }, [])
     );
 
-    useEffect(() => () => {
-        retryRef.current.forEach(clearTimeout);
-        retryRef.current = [];
-    }, []);
-
-    // Same handling as the board: play, then park the player back at the start
-    // once the clip ends, because on Android restarting one that sits at its
-    // end is slow enough to lose the sound.
-    const scheduleRewind = (delay: number, tries = 0) => {
-        const id = setTimeout(() => {
-            rewindRef.current = null;
-            // Wait for the clip to really finish: the delay counts from the
-            // call to play(), and a late start would otherwise be cut off.
-            if (!(tapPlayer.currentTime > 0 && !tapPlayer.playing) && tries < 12) {
-                scheduleRewind(150, tries + 1);
-                return;
-            }
-            tapPlayer.pause();
-            tapPlayer.seekTo(0).catch(() => {});
-        }, delay);
-        rewindRef.current = id;
-        retryRef.current.push(id);
-    };
-
-    const start = () => {
-        tapPlayer.play();
-        scheduleRewind(tapPlayer.duration * 1000 + 150);
-    };
-
-    const playTap = () => {
-        if (!tapPlayer.duration) return;
-        if (rewindRef.current) {
-            clearTimeout(rewindRef.current);
-            rewindRef.current = null;
-        }
-        if (!tapPlayer.currentTime) {
-            start();
-            return;
-        }
-        tapPlayer.pause();
-        tapPlayer.seekTo(0).then(start).catch(() => {});
-    };
-
     const handleVerbTap = (e: GestureResponderEvent) => {
         const isRightSide = e.nativeEvent.pageX > metrics.width / 2;
         const direction = isRightSide ? 1 : -1;
         setVerbIndex((prev) => (prev + direction + VERBS.length) % VERBS.length);
-        if (settings.soundsEnabled) playTap();
+        if (!settings.soundsEnabled) return;
+        // Same as the board: re-attach the source so the player is freshly
+        // prepared, because a repeat play on Android often stays silent.
+        tapPlayer.replace(SFX.tap);
+        tapPlayer.play();
     };
 
     const goNext = () => {

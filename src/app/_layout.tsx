@@ -5,6 +5,7 @@ import { setAudioModeAsync } from 'expo-audio';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { musicPlayer, setMusicTrack, restoreMusicPosition } from '@/audio/music';
+import { preloadSfx } from '@/audio/sfx';
 import { loadSettings, getSettings } from '@/settings/store';
 import { startBackgroundAnimation } from '@/components/background-progress';
 
@@ -22,6 +23,7 @@ export default function RootLayout() {
         if (Platform.OS === 'android') {
             setAudioModeAsync({ interruptionMode: 'mixWithOthers' }).catch(() => {});
         }
+        preloadSfx().catch(() => {});
         startBackgroundAnimation();
         loadSettings().then(async () => {
             const settings = getSettings();

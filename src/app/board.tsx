@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { SENTENCES } from '@/data/sentences';
 import { useAudioPlayer } from 'expo-audio';
 import { musicPlayer, MUSIC_VOLUME } from '@/audio/music';
+import { SFX } from '@/audio/sfx';
 import { submitScore } from '@/storage/progress';
 import { useSettings } from '@/settings/useSettings';
 import { updateSetting } from '@/settings/store';
@@ -139,95 +140,48 @@ export default function BoardScreen() {
         metricsRef.current = metrics;
     }, [metrics]);
 
-    const mistakePlayer = useAudioPlayer(require('@/assets/sounds/mistake.mp3'));
-    const rightSentencePlayer = useAudioPlayer(require('@/assets/sounds/right-sentence.mp3'));
-    const gameOverPlayer = useAudioPlayer(require('@/assets/sounds/game-over.mp3'));
-    const gameStartPlayer = useAudioPlayer(require('@/assets/sounds/game-start.mp3'));
+    const mistakePlayer = useAudioPlayer(SFX.mistake);
+    const rightSentencePlayer = useAudioPlayer(SFX.rightSentence);
+    const gameOverPlayer = useAudioPlayer(SFX.gameOver);
+    const gameStartPlayer = useAudioPlayer(SFX.gameStart);
     gameStartPlayer.volume = 0.6;
 
-    // Replaying one player means seeking back to the start, and that seek is
-    // async. Under rapid taps the seeks and plays overlap and the sound drops
-    // out. A pool of instances fixes it: while one is still finishing, the
-    // next play takes a free one.
+    // A pool per effect so rapid repeats do not cut each other off: while one
+    // instance is still sounding, the next repeat takes the other.
     const tapPool = [
-        useAudioPlayer(require('@/assets/sounds/tap-sound.mp3')),
-        useAudioPlayer(require('@/assets/sounds/tap-sound.mp3')),
-        useAudioPlayer(require('@/assets/sounds/tap-sound.mp3')),
+        useAudioPlayer(SFX.tap),
+        useAudioPlayer(SFX.tap),
+        useAudioPlayer(SFX.tap),
     ];
     const landPool = [
-        useAudioPlayer(require('@/assets/sounds/block.mp3')),
-        useAudioPlayer(require('@/assets/sounds/block.mp3')),
+        useAudioPlayer(SFX.block),
+        useAudioPlayer(SFX.block),
     ];
     const tapIdxRef = useRef(0);
     const landIdxRef = useRef(0);
 
-    const pendingSfxRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+    const sourceOf = new Map<object, number>([
+        [mistakePlayer, SFX.mistake],
+        [rightSentencePlayer, SFX.rightSentence],
+        [gameOverPlayer, SFX.gameOver],
+        [gameStartPlayer, SFX.gameStart],
+        [tapPool[0], SFX.tap], [tapPool[1], SFX.tap], [tapPool[2], SFX.tap],
+        [landPool[0], SFX.block], [landPool[1], SFX.block],
+    ]);
 
-    // Once a clip has finished, park the player back at the start while
-    // nothing is waiting on it, so the next effect can play without a rewind.
-    const rewindTimersRef = useRef(new Map<object, ReturnType<typeof setTimeout>>());
-    const scheduleRewind = (
-        player: ReturnType<typeof useAudioPlayer>,
-        delay = player.duration * 1000 + 150,
-        tries = 0
-    ) => {
-        const id = setTimeout(() => {
-            rewindTimersRef.current.delete(player);
-            // The delay is measured from the call to play(), not from the
-            // sound actually starting, and Android can take a moment to get
-            // going — most of all right after a block spawns, where the screen
-            // is busy and the previous effect is still sounding. Rewinding
-            // then would cut the clip off mid-sound, so wait until it has
-            // really finished.
-            if (!(player.currentTime > 0 && !player.playing) && tries < 12) {
-                scheduleRewind(player, 150, tries + 1);
-                return;
-            }
-            player.pause();
-            player.seekTo(0).catch(() => {});
-        }, delay);
-        rewindTimersRef.current.set(player, id);
-    };
-
-    const playSfx = (player: ReturnType<typeof useAudioPlayer>, attempt = 0) => {
+    // Every play re-attaches the source before starting. Replaying a player
+    // that has already finished a clip is what kept failing on Android: the
+    // first play of each instance always sounded, the next one often did not.
+    // replace() puts the player back into that freshly prepared state, so
+    // there is no such thing as a repeat play any more. The sources are
+    // preloaded at startup, which is what keeps this cheap.
+    const playSfx = (player: ReturnType<typeof useAudioPlayer>) => {
         if (!settingsRef.current.soundsEnabled) return;
-        // Right after the screen opens the file is still loading. Rather than
-        // drop the sound, wait for it — otherwise the start sound and the
-        // first few actions are lost.
-        if (!player.duration) {
-            if (attempt >= 20) return;
-            pendingSfxRef.current.push(setTimeout(() => playSfx(player, attempt + 1), 100));
-            return;
-        }
-        const start = () => {
-            player.play();
-            scheduleRewind(player);
-        };
-        // A player parked at the start plays instantly; one left at the end of
-        // its clip has to be rewound first, and on Android that rewind can take
-        // long enough to lose the sound. scheduleRewind keeps players parked at
-        // the start, so this is the path almost every effect takes.
-        const pending = rewindTimersRef.current.get(player);
-        if (pending) {
-            clearTimeout(pending);
-            rewindTimersRef.current.delete(player);
-        }
-        if (!player.currentTime) {
-            start();
-            return;
-        }
-        player.pause();
-        player.seekTo(0).then(start).catch(() => {});
+        const source = sourceOf.get(player);
+        if (source === undefined) return;
+        player.replace(source);
+        player.play();
     };
-
-    useEffect(() => {
-        return () => {
-            pendingSfxRef.current.forEach(clearTimeout);
-            pendingSfxRef.current = [];
-            rewindTimersRef.current.forEach(clearTimeout);
-            rewindTimersRef.current.clear();
-        };
-    }, []);
 
     const playPooled = (
         pool: ReturnType<typeof useAudioPlayer>[],
@@ -790,7 +744,7 @@ export default function BoardScreen() {
     const panResponder = useRef(
         PanResponder.create({
             onStartShouldSetPanResponder: () =>
-                !gameOverRef.current && !pausedRef.current && !evaluatedRef.current && !inputLockedRef.current,
+                !gameOverRef.current && !pausedRef.current && !evaluatedRef.current,
             onPanResponderGrant: () => {
                 dragStartColRef.current = blockColRef.current;
                 preDropColRef.current = blockColRef.current;
@@ -830,7 +784,13 @@ export default function BoardScreen() {
                 // left and right.
                 const absX = Math.abs(gesture.dx);
                 const absY = Math.abs(gesture.dy);
+                // The lock right after a spawn covers the drop only. It is
+                // there so a flick left over from the previous block cannot
+                // throw the new one away the instant it appears; a tap cannot
+                // do any harm, and refusing the whole gesture swallowed the
+                // first taps on every block — no word change and no sound.
                 if (
+                    !inputLockedRef.current &&
                     gesture.vy > FLICK_VELOCITY &&
                     gesture.dy > HARD_DROP_DISTANCE &&
                     absY > absX * VERTICAL_RATIO

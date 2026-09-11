@@ -33,7 +33,7 @@ src/
   app/            Screens (Expo Router file-based routing)
   audio/          Music player singleton + track registry
   components/     Shared UI — scrolling background and its pan-progress
-                  driver, bottom nav, settings overlay
+                  driver, settings overlay
   data/           Generated sentence bank
   settings/       Reactive settings store (AsyncStorage-backed)
   storage/        Tutorial-completion / high-score persistence
@@ -50,4 +50,4 @@ Opens in an iOS simulator, Android emulator, or Expo Go. Icon and splash screen 
 
 ## Status
 
-Feature-complete, submitting to the App Store and Google Play.
+Released on the App Store and Google Play.

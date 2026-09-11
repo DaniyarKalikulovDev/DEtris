@@ -38,7 +38,8 @@
           "android": {
             "image": "./assets/images/Logo.png",
             "backgroundColor": "#2A3793",
-            "imageWidth": 230
+            "imageWidth": 230,
+            "resizeMode": "contain"
           }
         }
       ],

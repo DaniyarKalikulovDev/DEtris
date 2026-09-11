@@ -166,12 +166,26 @@ export default function BoardScreen() {
     // Once a clip has finished, park the player back at the start while
     // nothing is waiting on it, so the next effect can play without a rewind.
     const rewindTimersRef = useRef(new Map<object, ReturnType<typeof setTimeout>>());
-    const scheduleRewind = (player: ReturnType<typeof useAudioPlayer>) => {
+    const scheduleRewind = (
+        player: ReturnType<typeof useAudioPlayer>,
+        delay = player.duration * 1000 + 150,
+        tries = 0
+    ) => {
         const id = setTimeout(() => {
             rewindTimersRef.current.delete(player);
+            // The delay is measured from the call to play(), not from the
+            // sound actually starting, and Android can take a moment to get
+            // going — most of all right after a block spawns, where the screen
+            // is busy and the previous effect is still sounding. Rewinding
+            // then would cut the clip off mid-sound, so wait until it has
+            // really finished.
+            if (!(player.currentTime > 0 && !player.playing) && tries < 12) {
+                scheduleRewind(player, 150, tries + 1);
+                return;
+            }
             player.pause();
             player.seekTo(0).catch(() => {});
-        }, player.duration * 1000 + 120);
+        }, delay);
         rewindTimersRef.current.set(player, id);
     };
 

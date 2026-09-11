@@ -35,15 +35,25 @@ export default function Tutorial3() {
     // Same handling as the board: play, then park the player back at the start
     // once the clip ends, because on Android restarting one that sits at its
     // end is slow enough to lose the sound.
-    const start = () => {
-        tapPlayer.play();
+    const scheduleRewind = (delay: number, tries = 0) => {
         const id = setTimeout(() => {
             rewindRef.current = null;
+            // Wait for the clip to really finish: the delay counts from the
+            // call to play(), and a late start would otherwise be cut off.
+            if (!(tapPlayer.currentTime > 0 && !tapPlayer.playing) && tries < 12) {
+                scheduleRewind(150, tries + 1);
+                return;
+            }
             tapPlayer.pause();
             tapPlayer.seekTo(0).catch(() => {});
-        }, tapPlayer.duration * 1000 + 120);
+        }, delay);
         rewindRef.current = id;
         retryRef.current.push(id);
+    };
+
+    const start = () => {
+        tapPlayer.play();
+        scheduleRewind(tapPlayer.duration * 1000 + 150);
     };
 
     const playTap = () => {

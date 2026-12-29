@@ -50,4 +50,4 @@ Opens in an iOS simulator, Android emulator, or Expo Go. Icon and splash screen 
 
 ## Status
 
-Released on the App Store and Google Play.
+Released on the App Store.
